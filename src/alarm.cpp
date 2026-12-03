@@ -59,6 +59,11 @@ void alarm_toggle(time_t now) {
   alarm_log("toggle");
 }
 
+void alarm_clock_changed(time_t now) {
+  reset_occurrences(now);
+  alarm_log("clock changed");
+}
+
 bool alarm_due(time_t now) {
   if (!cfg.on) return false;
   if (snooze_until) {

@@ -17,6 +17,7 @@ AlarmCfg alarm_cfg();
 void alarm_log(const char* what);  // state to Serial
 void alarm_set(uint8_t hour, uint8_t minute, time_t now);  // also turns it on
 void alarm_toggle(time_t now);
+void alarm_clock_changed(time_t now);  // after setting the time: no instant ring, snooze cleared
 bool alarm_due(time_t now);        // should ring now (scheduled or end of snooze)
 time_t alarm_snooze_until();       // 0 if not snoozed
 void alarm_snooze(time_t now);

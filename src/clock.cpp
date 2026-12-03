@@ -1,20 +1,11 @@
 #include "clock.h"
 
 #include <M5Unified.h>
-#include <WiFi.h>
 
-#include "secrets.h"
-
-static constexpr const char* TZ_LOCAL = "EST5";  // America/Cancun: UTC-5 all year
-static constexpr uint32_t WIFI_TIMEOUT_MS = 15000;
-static constexpr uint32_t NTP_TIMEOUT_MS = 10000;
-
-static void tz_naive() {
+void clock_init() {
   setenv("TZ", "UTC0", 1);
   tzset();
 }
-
-void clock_init() { tz_naive(); }
 
 time_t clock_now() {
   m5::rtc_datetime_t dt;
@@ -26,10 +17,25 @@ time_t clock_now() {
 
 bool clock_valid(time_t t) { return clock_tm(t).tm_year + 1900 >= 2025; }
 
+bool clock_set(time_t t) {
+  const tm x = clock_tm(t);  // gmtime fills tm_wday
+  return M5.Rtc.setDateTime(&x);
+}
+
 tm clock_tm(time_t t) {
   tm out;
   gmtime_r(&t, &out);
   return out;
+}
+
+time_t clock_from(int year, int month, int day, int hour, int minute) {
+  tm t = {};
+  t.tm_year = year - 1900;
+  t.tm_mon = month - 1;
+  t.tm_mday = day;
+  t.tm_hour = hour;
+  t.tm_min = minute;
+  return mktime(&t);
 }
 
 time_t clock_at(time_t day, int hour, int minute) {
@@ -45,28 +51,8 @@ int clock_ymd(time_t t) {
   return (x.tm_year + 1900) * 10000 + (x.tm_mon + 1) * 100 + x.tm_mday;
 }
 
-bool clock_sync() {
-  const uint32_t start = millis();
-  WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_PASS);
-  while (WiFi.status() != WL_CONNECTED && millis() - start < WIFI_TIMEOUT_MS) delay(100);
-  bool ok = false;
-  if (WiFi.status() == WL_CONNECTED) {
-    configTzTime(TZ_LOCAL, "pool.ntp.org", "time.google.com");
-    tm local;
-    if (getLocalTime(&local, NTP_TIMEOUT_MS) && local.tm_year + 1900 >= 2025) {
-      ok = M5.Rtc.setDateTime(&local);
-      Serial.printf("sync: %04d-%02d-%02d %02d:%02d:%02d\n", local.tm_year + 1900, local.tm_mon + 1,
-                    local.tm_mday, local.tm_hour, local.tm_min, local.tm_sec);
-    } else {
-      Serial.println("sync: NTP timeout");
-    }
-  } else {
-    Serial.println("sync: WiFi timeout");
-  }
-  WiFi.disconnect(true);
-  WiFi.mode(WIFI_OFF);
-  tz_naive();  // configTzTime changed TZ; keep naive-local arithmetic
-  Serial.printf("sync: %s in %lu ms\n", ok ? "ok" : "failed", millis() - start);
-  return ok;
+int clock_days_in_month(int year, int month) {
+  static const int DAYS[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+  const bool leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+  return month == 2 && leap ? 29 : DAYS[month - 1];
 }

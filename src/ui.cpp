@@ -45,8 +45,7 @@ static void text(const char* s, int x, int y, textdatum_t datum, const lgfx::IFo
   gfx.drawString(s, x, y);
 }
 
-void ui_draw_clock(time_t now, const AlarmCfg& a, time_t snooze_until, int battery, bool sync_warn,
-                   bool awake) {
+void ui_draw_clock(time_t now, const AlarmCfg& a, time_t snooze_until, int battery, bool awake) {
   static const char* DAYS[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
   static const char* MONTHS[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
                                  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
@@ -56,13 +55,13 @@ void ui_draw_clock(time_t now, const AlarmCfg& a, time_t snooze_until, int batte
 
   snprintf(buf, sizeof(buf), "%s %d %s", DAYS[t.tm_wday], t.tm_mday, MONTHS[t.tm_mon]);
   text(buf, 4, 4, top_left, &fonts::FreeSansBold9pt7b);
-  snprintf(buf, sizeof(buf), "%s%d%%", sync_warn ? "! " : "", battery);
+  snprintf(buf, sizeof(buf), "%d%%", battery);
   text(buf, W - 4, 6, top_right, &fonts::Font2);
   gfx.drawFastHLine(0, 26, W, TFT_BLACK);
 
-  big_time(t.tm_hour, t.tm_min, 88, W - 10);
+  big_time(t.tm_hour, t.tm_min, 80, W - 10);
 
-  gfx.drawFastHLine(0, 146, W, TFT_BLACK);
+  gfx.drawFastHLine(0, 124, W, TFT_BLACK);
   if (!a.on) {
     snprintf(buf, sizeof(buf), "Alarm off");
   } else if (snooze_until) {
@@ -71,28 +70,51 @@ void ui_draw_clock(time_t now, const AlarmCfg& a, time_t snooze_until, int batte
   } else {
     snprintf(buf, sizeof(buf), "Alarm %02d:%02d", a.hour, a.minute);
   }
-  if (a.on) gfx.fillCircle(14, 167, 5, TFT_BLACK);
-  else gfx.drawCircle(14, 167, 5, TFT_BLACK);
-  text(buf, 26, 167, middle_left, &fonts::FreeSansBold12pt7b);
+  if (a.on) gfx.fillCircle(14, 142, 5, TFT_BLACK);
+  else gfx.drawCircle(14, 142, 5, TFT_BLACK);
+  text(buf, 26, 142, middle_left, &fonts::FreeSansBold12pt7b);
   // Awake indicator: inverted bar with the button hints, only while buttons respond.
   if (awake) {
-    gfx.fillRect(0, 182, W, 18, TFT_BLACK);
+    gfx.fillRect(0, 160, W, 40, TFT_BLACK);
     gfx.setTextColor(TFT_WHITE, TFT_BLACK);
-    text("ON  press: on/off  top: set", W / 2, 191, middle_center, &fonts::Font2);
+    text("ON   press: alarm on/off", W / 2, 170, middle_center, &fonts::Font2);
+    text("top: alarm   hold top: time", W / 2, 189, middle_center, &fonts::Font2);
     gfx.setTextColor(TFT_BLACK, TFT_WHITE);
   }
   end();
 }
 
-void ui_draw_set(int hour, int minute, int field) {
+void ui_draw_set(const char* title, const int* v, int n, int field) {
   begin();
-  text("Set alarm", W / 2, 6, top_center, &fonts::FreeSansBold12pt7b);
-  big_time(hour, minute, 95, W - 10);
+  text(title, W / 2, 6, top_center, &fonts::FreeSansBold12pt7b);
+  const bool date = n == 5;
+  const int time_y = date ? 68 : 95;
+  big_time(v[0], v[1], time_y, W - 10);
   // Underline the field being edited: hours left of the colon, minutes right.
-  const int bar_w = 76, x = field == 0 ? 8 : W - 8 - bar_w;
-  gfx.fillRect(x, 132, bar_w, 5, TFT_BLACK);
-  text("dial: change  press: next", W / 2, 162, top_center, &fonts::Font2);
-  text("top: cancel", W / 2, 180, top_center, &fonts::Font2);
+  const int bar_w = 76;
+  if (field < 2) gfx.fillRect(field == 0 ? 8 : W - 8 - bar_w, time_y + 37, bar_w, 5, TFT_BLACK);
+  if (date) {
+    // Date as DD.MM.YYYY, drawn in parts so the active part can be underlined.
+    char parts[5][6];
+    snprintf(parts[0], 6, "%02d", v[2]);
+    snprintf(parts[1], 6, ".");
+    snprintf(parts[2], 6, "%02d", v[3]);
+    snprintf(parts[3], 6, ".");
+    snprintf(parts[4], 6, "%04d", v[4]);
+    gfx.setFont(&fonts::FreeSansBold12pt7b);
+    gfx.setTextDatum(middle_left);
+    int total = 0;
+    for (auto& p : parts) total += gfx.textWidth(p);
+    int x = (W - total) / 2;
+    for (int i = 0; i < 5; ++i) {
+      const int w = gfx.textWidth(parts[i]);
+      gfx.drawString(parts[i], x, 128);
+      if (i % 2 == 0 && field == 2 + i / 2) gfx.fillRect(x, 141, w, 4, TFT_BLACK);
+      x += w;
+    }
+  }
+  text("dial: change  press: next", W / 2, date ? 160 : 162, top_center, &fonts::Font2);
+  text("top: cancel", W / 2, date ? 178 : 180, top_center, &fonts::Font2);
   end();
 }
 
